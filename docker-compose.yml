@@ -1,0 +1,151 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
+    ports:
+      - '5672:5672'
+      - '15672:15672'
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant
+    container_name: qdrant
+    ports:
+      - '6333:6333'
+      - '6334:6334'
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  orders-service:
+    image: shopping-monorepo-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: orders-service
+    command: yarn workspace orders-service start:dev
+    volumes:
+      - ./apps/orders-service/src:/app/apps/orders-service/src
+      - ./packages/shared/dist:/app/packages/shared/dist
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  booking-service:
+    image: shopping-monorepo-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: booking-service
+    command: yarn workspace booking-service start:dev
+    volumes:
+      - ./apps/booking-service/src:/app/apps/booking-service/src
+      - ./packages/shared/dist:/app/packages/shared/dist
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  notifications-service:
+    image: shopping-monorepo-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: notifications-service
+    command: yarn workspace notifications-service start:dev
+    volumes:
+      - ./apps/notifications-service/src:/app/apps/notifications-service/src
+      - ./packages/shared/dist:/app/packages/shared/dist
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  extractor-service:
+    image: shopping-monorepo-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: extractor-service
+    command: yarn workspace extractor-service start:dev
+    volumes:
+      - ./apps/extractor-service/src:/app/apps/extractor-service/src
+      - ./packages/shared/dist:/app/packages/shared/dist
+      - ./uploads:/app/uploads
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  embedding-service:
+    image: shopping-monorepo-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: embedding-service
+    command: yarn workspace embedding-service start:dev
+    volumes:
+      - ./apps/embedding-service/src:/app/apps/embedding-service/src
+      - ./packages/shared/dist:/app/packages/shared/dist
+      - hf_cache:/root/.cache/huggingface
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_MODEL: Xenova/all-MiniLM-L6-v2
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
+  api-gateway:
+    image: shopping-monorepo-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: api-gateway
+    command: yarn workspace api-gateway start:dev
+    volumes:
+      - ./apps/api-gateway/src:/app/apps/api-gateway/src
+      - ./packages/shared/dist:/app/packages/shared/dist
+      - ./uploads:/app/uploads
+    ports:
+      - '8080:8080'
+    environment:
+      PORT: 8080
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      QDRANT_URL: http://qdrant:6333
+      UPLOADS_DIR: /app/uploads
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      orders-service:
+        condition: service_started
+      booking-service:
+        condition: service_started
+      notifications-service:
+        condition: service_started
+      extractor-service:
+        condition: service_started
+      embedding-service:
+        condition: service_started
+
+volumes:
+  qdrant_data:
+  hf_cache:

@@ -1,0 +1,115 @@
+{
+  "info": {
+    "name": "Document to Qdrant (RabbitMQ Pipeline)",
+    "description": "Postman collection for testing the NestJS + RabbitMQ + Hugging Face + Qdrant document ingestion pipeline.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "documentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Upload Document (PDF / DOCX / TXT / MD)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 202) {",
+              "  const data = pm.response.json();",
+              "  if (data.documentId) {",
+              "    pm.collectionVariables.set('documentId', data.documentId);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": ""
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/upload",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "upload"]
+        },
+        "description": "Select a .pdf, .docx, .txt, or .md file in the 'file' form-data field. Automatically saves documentId to collection variables."
+      }
+    },
+    {
+      "name": "2. List All Documents",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/documents",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents"]
+        }
+      }
+    },
+    {
+      "name": "3. Get Document Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "{{documentId}}", "status"]
+        }
+      }
+    },
+    {
+      "name": "4. Semantic Search (Qdrant)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"how does rabbitmq work\",\n  \"topK\": 3\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/search",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "search"]
+        }
+      }
+    },
+    {
+      "name": "5. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": ["{{baseUrl}}"],
+          "path": [""]
+        }
+      }
+    }
+  ]
+}
